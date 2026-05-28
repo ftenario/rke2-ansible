@@ -1,0 +1,4 @@
+inventory/hosts.yml
+kubeconfig*.yaml
+dist/
+airgap-artifacts/

@@ -1,0 +1,83 @@
+---
+- name: Set versioned airgap artifact path
+  ansible.builtin.set_fact:
+    _airgap_dir: "{{ airgap_path }}/{{ rke2_version }}"
+
+- name: Check currently installed RKE2 version
+  ansible.builtin.command: rke2 --version
+  register: _rke2_current_version
+  failed_when: false
+  changed_when: false
+
+- name: Create artifact staging directory
+  ansible.builtin.file:
+    path: "{{ rke2_airgap_staging_dir }}"
+    state: directory
+    mode: "0755"
+  when: >
+    _rke2_current_version.rc != 0 or
+    rke2_version not in _rke2_current_version.stdout
+
+- name: Copy RKE2 install script and binary tarball
+  ansible.builtin.copy:
+    src: "{{ _airgap_dir }}/{{ item }}"
+    dest: "{{ rke2_airgap_staging_dir }}/{{ item }}"
+    mode: "0755"
+  loop:
+    - install.sh
+    - rke2.linux-amd64.tar.gz
+    - sha256sum-amd64.txt
+  when: >
+    _rke2_current_version.rc != 0 or
+    rke2_version not in _rke2_current_version.stdout
+
+- name: Create RKE2 images directory
+  ansible.builtin.file:
+    path: "{{ rke2_data_dir }}/agent/images"
+    state: directory
+    mode: "0755"
+
+- name: Find core image tarball in airgap artifacts
+  ansible.builtin.find:
+    paths: "{{ _airgap_dir }}"
+    patterns:
+      - "rke2-images-core.linux-*.tar.zst"
+      - "rke2-images.linux-*.tar.zst"
+  register: _core_images
+  delegate_to: localhost
+
+- name: Fail if no core image tarball found
+  ansible.builtin.fail:
+    msg: "No core image tarball found in {{ _airgap_dir }}. Run: make download-airgap"
+  when: _core_images.files | length == 0
+
+- name: Copy core image tarball
+  ansible.builtin.copy:
+    src: "{{ _core_images.files[0].path }}"
+    dest: "{{ rke2_data_dir }}/agent/images/{{ _core_images.files[0].path | basename }}"
+    mode: "0644"
+
+- name: Copy CNI image tarball
+  ansible.builtin.copy:
+    src: "{{ _airgap_dir }}/rke2-images-{{ cni }}.linux-amd64.tar.zst"
+    dest: "{{ rke2_data_dir }}/agent/images/rke2-images-{{ cni }}.linux-amd64.tar.zst"
+    mode: "0644"
+
+- name: Run RKE2 installer from local artifacts
+  ansible.builtin.shell:
+    cmd: |
+      set -eo pipefail
+      INSTALL_RKE2_ARTIFACT_PATH="{{ rke2_airgap_staging_dir }}" \
+      INSTALL_RKE2_TYPE="{{ rke2_type }}" \
+      sh {{ rke2_airgap_staging_dir }}/install.sh
+    executable: /bin/bash
+  when: >
+    _rke2_current_version.rc != 0 or
+    rke2_version not in _rke2_current_version.stdout
+  changed_when: true
+
+- name: Verify RKE2 service file exists after install
+  ansible.builtin.stat:
+    path: /usr/local/lib/systemd/system/rke2-{{ rke2_type }}.service
+  register: _rke2_svc_file
+  failed_when: not _rke2_svc_file.stat.exists

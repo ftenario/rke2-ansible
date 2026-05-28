@@ -1,0 +1,23 @@
+{% set _reg_addr = server_fixed_registration_address if server_fixed_registration_address else hostvars[groups['servers'] | first]['ansible_host'] %}
+token: {{ rke2_token }}
+
+tls-san:
+  - {{ _reg_addr }}
+{% if ansible_host != _reg_addr %}
+  - {{ ansible_host }}
+{% endif %}
+
+{% if not rke2_is_first_server %}
+server: https://{{ _reg_addr }}:9345
+{% endif %}
+
+cni: {{ cni }}
+{% if cni == 'cilium' %}
+disable-kube-proxy: true
+{% endif %}
+
+cluster-cidr: {{ cluster_cidr }}
+service-cidr: {{ service_cidr }}
+
+tls-min-version: {{ tls_min_version }}
+tls-cipher-suites: {{ tls_cipher_suites | join(',') }}

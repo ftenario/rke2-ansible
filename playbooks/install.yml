@@ -1,0 +1,40 @@
+---
+- name: Apply common prerequisites to all nodes
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - rke2_common
+
+- name: Bootstrap first control-plane node
+  hosts: "{{ groups['servers'] | first }}"
+  become: true
+  gather_facts: true
+  roles:
+    - role: rke2_server
+      vars:
+        rke2_is_first_server: true
+
+- name: Join additional control-plane nodes (HA)
+  hosts: "servers[1:]"
+  become: true
+  gather_facts: true
+  serial: 1
+  roles:
+    - role: rke2_server
+      vars:
+        rke2_is_first_server: false
+
+- name: Configure CNI post-install
+  hosts: "{{ groups['servers'] | first }}"
+  become: true
+  gather_facts: false
+  roles:
+    - rke2_cni
+
+- name: Join agent nodes
+  hosts: agents
+  become: true
+  gather_facts: true
+  roles:
+    - rke2_agent

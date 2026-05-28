@@ -1,0 +1,13 @@
+{% set _reg_addr = server_fixed_registration_address if server_fixed_registration_address else hostvars[groups['servers'] | first]['ansible_host'] %}
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: rke2-cilium
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    kubeProxyReplacement: {{ cilium_kube_proxy_replacement | string | lower }}
+    k8sServiceHost: {{ _reg_addr }}
+    k8sServicePort: "6443"
+    operator:
+      replicas: 1

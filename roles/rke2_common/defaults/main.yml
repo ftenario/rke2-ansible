@@ -1,0 +1,7 @@
+rke2_version: v1.30.2+rke2r1
+rke2_type: server
+install_method: online
+airgap_path: ""
+rke2_airgap_staging_dir: /root/rke2-artifacts
+rke2_config_dir: /etc/rancher/rke2
+rke2_data_dir: /var/lib/rancher/rke2

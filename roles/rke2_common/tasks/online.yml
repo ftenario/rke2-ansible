@@ -1,0 +1,26 @@
+---
+- name: Check currently installed RKE2 version
+  ansible.builtin.command: /usr/local/bin/rke2 --version
+  register: _rke2_current_version
+  failed_when: false
+  changed_when: false
+
+- name: Download and install RKE2
+  ansible.builtin.shell:
+    cmd: |
+      set -eo pipefail
+      curl -sfL https://get.rke2.io | \
+        INSTALL_RKE2_VERSION="{{ rke2_version }}" \
+        INSTALL_RKE2_TYPE="{{ rke2_type }}" \
+        sh -
+    executable: /bin/bash
+  when: >
+    _rke2_current_version.rc != 0 or
+    rke2_version not in _rke2_current_version.stdout
+  changed_when: true
+
+- name: Verify RKE2 service file exists after install
+  ansible.builtin.stat:
+    path: /usr/local/lib/systemd/system/rke2-{{ rke2_type }}.service
+  register: _rke2_svc_file
+  failed_when: not _rke2_svc_file.stat.exists

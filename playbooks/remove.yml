@@ -1,0 +1,41 @@
+---
+# Run agents first so they deregister cleanly before servers are torn down
+- name: Remove RKE2 from agent nodes
+  hosts: agents
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run RKE2 agent uninstall script
+      ansible.builtin.command:
+        cmd: /usr/local/bin/rke2-agent-uninstall.sh
+      ignore_errors: true
+
+    - name: Remove data directory
+      ansible.builtin.file:
+        path: "{{ rke2_data_dir }}"
+        state: absent
+
+    - name: Remove config directory
+      ansible.builtin.file:
+        path: "{{ rke2_config_dir }}"
+        state: absent
+
+- name: Remove RKE2 from control-plane nodes
+  hosts: servers
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run RKE2 server uninstall script
+      ansible.builtin.command:
+        cmd: /usr/local/bin/rke2-uninstall.sh
+      ignore_errors: true
+
+    - name: Remove data directory
+      ansible.builtin.file:
+        path: "{{ rke2_data_dir }}"
+        state: absent
+
+    - name: Remove config directory
+      ansible.builtin.file:
+        path: "{{ rke2_config_dir }}"
+        state: absent

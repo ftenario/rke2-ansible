@@ -1,0 +1,63 @@
+---
+# Apply HelmChartConfig BEFORE waiting so Cilium gets kubeProxyReplacement
+# and k8sServiceHost from the very first deployment.
+# With disable-kube-proxy: true in the RKE2 server config, Cilium pods will
+# crash-loop on startup if these settings arrive after the DaemonSet is created.
+
+- name: Template Cilium HelmChartConfig
+  ansible.builtin.template:
+    src: cilium-helmchartconfig.yaml.j2
+    dest: /tmp/rke2-cilium-helmchartconfig.yaml
+    mode: "0644"
+
+- name: Apply Cilium HelmChartConfig
+  ansible.builtin.command:
+    cmd: >
+      /var/lib/rancher/rke2/bin/kubectl
+      --kubeconfig /etc/rancher/rke2/rke2.yaml
+      apply -f /tmp/rke2-cilium-helmchartconfig.yaml
+  register: _helmchartconfig_result
+  retries: 5
+  delay: 10
+  until: _helmchartconfig_result.rc == 0
+  changed_when: >
+    'created' in _helmchartconfig_result.stdout or
+    'configured' in _helmchartconfig_result.stdout
+
+- name: Remove temp HelmChartConfig file
+  ansible.builtin.file:
+    path: /tmp/rke2-cilium-helmchartconfig.yaml
+    state: absent
+
+- name: Wait for Cilium DaemonSet to roll out
+  ansible.builtin.command:
+    cmd: >
+      /var/lib/rancher/rke2/bin/kubectl
+      --kubeconfig /etc/rancher/rke2/rke2.yaml
+      -n kube-system rollout status daemonset/cilium
+      --timeout=120s
+  register: _cilium_rollout
+  retries: 20
+  delay: 30
+  until: _cilium_rollout.rc == 0
+  changed_when: false
+
+- name: Show Cilium pod status (debug on failure)
+  ansible.builtin.command:
+    cmd: >
+      /var/lib/rancher/rke2/bin/kubectl
+      --kubeconfig /etc/rancher/rke2/rke2.yaml
+      -n kube-system get pods -l k8s-app=cilium -o wide
+  when: _cilium_rollout is failed
+  changed_when: false
+  failed_when: false
+
+- name: Show Cilium pod events (debug on failure)
+  ansible.builtin.command:
+    cmd: >
+      /var/lib/rancher/rke2/bin/kubectl
+      --kubeconfig /etc/rancher/rke2/rke2.yaml
+      -n kube-system describe pods -l k8s-app=cilium
+  when: _cilium_rollout is failed
+  changed_when: false
+  failed_when: false

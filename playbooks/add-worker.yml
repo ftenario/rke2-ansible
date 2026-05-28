@@ -1,0 +1,21 @@
+---
+# Day-N: join new worker nodes without touching existing cluster nodes.
+# Add target hosts to the [new_agents] group in inventory/hosts.yml, then run:
+#   make add-worker
+#
+# To target a single host ad-hoc:
+#   make add-worker EXTRA_VARS="target_host=worker3"
+
+- name: Apply common prerequisites to new agent nodes
+  hosts: new_agents
+  become: true
+  gather_facts: true
+  roles:
+    - rke2_common
+
+- name: Join new agent nodes to the cluster
+  hosts: new_agents
+  become: true
+  gather_facts: true
+  roles:
+    - rke2_agent

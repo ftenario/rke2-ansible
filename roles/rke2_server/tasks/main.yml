@@ -1,0 +1,70 @@
+---
+- name: Create RKE2 config directory
+  ansible.builtin.file:
+    path: "{{ rke2_config_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Write server config
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ rke2_config_dir }}/config.yaml"
+    mode: "0600"
+  notify: Restart rke2-server
+
+- name: Enable and start rke2-server
+  ansible.builtin.systemd:
+    name: rke2-server
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for node-token to be generated
+  ansible.builtin.wait_for:
+    path: "{{ rke2_data_dir }}/server/node-token"
+    timeout: 300
+
+- name: Wait for API server to be reachable
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: 6443
+    timeout: 300
+
+- name: Fetch kubeconfig to controller
+  ansible.builtin.fetch:
+    src: "{{ rke2_config_dir }}/rke2.yaml"
+    dest: "kubeconfig.yaml"
+    flat: true
+  when: rke2_is_first_server
+
+- name: Create .kube directory for {{ ansible_user }}
+  ansible.builtin.file:
+    path: /home/{{ ansible_user }}/.kube
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0750"
+
+- name: Copy kubeconfig to user home
+  ansible.builtin.copy:
+    src: "{{ rke2_config_dir }}/rke2.yaml"
+    dest: /home/{{ ansible_user }}/.kube/config.yaml
+    remote_src: true
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+
+- name: Set kubeconfig server address to reachable IP
+  ansible.builtin.replace:
+    path: /home/{{ ansible_user }}/.kube/config.yaml
+    regexp: 'https://127\.0\.0\.1:6443'
+    replace: "https://{{ server_fixed_registration_address if server_fixed_registration_address else ansible_host }}:6443"
+
+- name: Export KUBECONFIG for all login shells
+  ansible.builtin.copy:
+    dest: /etc/profile.d/rke2-kubeconfig.sh
+    content: |
+      export KUBECONFIG=/home/{{ ansible_user }}/.kube/config.yaml
+    owner: root
+    group: root
+    mode: "0644"

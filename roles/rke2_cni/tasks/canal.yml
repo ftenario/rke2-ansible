@@ -1,0 +1,15 @@
+---
+# Canal is deployed automatically by RKE2 when 'cni: canal' is set in config.yaml.
+# This task waits for the DaemonSet to roll out before the play continues.
+- name: Wait for rke2-canal DaemonSet to roll out
+  ansible.builtin.command:
+    cmd: >
+      /var/lib/rancher/rke2/bin/kubectl
+      --kubeconfig /etc/rancher/rke2/rke2.yaml
+      -n kube-system rollout status daemonset/rke2-canal
+      --timeout=300s
+  retries: 10
+  delay: 30
+  register: _canal_rollout
+  until: _canal_rollout.rc == 0
+  changed_when: false

@@ -1,0 +1,3 @@
+cni: canal
+cilium_kube_proxy_replacement: true
+server_fixed_registration_address: ""

@@ -1,0 +1,3 @@
+{% set _reg_addr = server_fixed_registration_address if server_fixed_registration_address else hostvars[groups['servers'] | first]['ansible_host'] %}
+server: https://{{ _reg_addr }}:9345
+token: {{ rke2_token }}

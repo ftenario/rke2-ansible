@@ -1,0 +1,3 @@
+---
+- name: Configure CNI
+  ansible.builtin.include_tasks: "{{ cni }}.yml"

@@ -1,0 +1,36 @@
+# RKE2 release — see https://github.com/rancher/rke2/releases
+rke2_version: v1.36.1+rke2r1
+
+# CNI plugin: canal | cilium
+cni: canal
+
+# Installation method: online | airgap
+install_method: online
+
+# Base directory for airgap artifacts (airgap only).
+# The download script places each version in its own subdirectory:
+#   airgap-artifacts/v1.36.1+rke2r1/install.sh
+#   airgap-artifacts/v1.36.1+rke2r1/rke2.linux-amd64.tar.gz
+#   ...
+# Run 'make download-airgap CNI=canal' (or CNI=cilium) to populate.
+# When running via Docker (make install), the project root is mounted at /ansible,
+# so the default path below maps to ./airgap-artifacts/ on the host.
+airgap_path: "/ansible/airgap-artifacts"
+
+# Shared cluster bootstrap secret — change before deploying
+rke2_token: "23057230564-5609102430234023498"
+
+# VIP or load-balancer address in front of control-plane nodes.
+# For single-node deployments leave empty; the first server's ansible_host is used.
+server_fixed_registration_address: ""
+
+# Pod and service CIDRs (RKE2 defaults)
+cluster_cidr: "10.42.0.0/16"
+service_cidr: "10.43.0.0/16"
+
+# Remote staging directory for airgap artifacts
+rke2_airgap_staging_dir: /root/rke2-artifacts
+
+# Paths set by RKE2 installer — do not change unless you override them in RKE2 config
+rke2_config_dir: /etc/rancher/rke2
+rke2_data_dir: /var/lib/rancher/rke2

@@ -1,0 +1,116 @@
+---
+- name: Upgrade RKE2 on control-plane nodes
+  hosts: servers
+  become: true
+  gather_facts: true
+  serial: 1
+  vars:
+    _first_server: "{{ groups['servers'] | first }}"
+    # When upgrading the first server, delegate kubectl to the second server so
+    # the drain command isn't run from the node being drained. Falls back to
+    # first server only (skip drain) when the cluster has a single control-plane node.
+    _second_server: "{{ groups['servers'][1] if groups['servers'] | length > 1 else _first_server }}"
+    _kubectl: /var/lib/rancher/rke2/bin/kubectl
+    _kubeconfig: /etc/rancher/rke2/rke2.yaml
+  tasks:
+    - name: Drain node before upgrade
+      ansible.builtin.command:
+        cmd: >
+          {{ _kubectl }} --kubeconfig {{ _kubeconfig }}
+          drain {{ ansible_hostname }}
+          --ignore-daemonsets
+          --delete-emptydir-data
+          --timeout=300s
+      delegate_to: "{{ _second_server if inventory_hostname == _first_server else _first_server }}"
+      when: groups['servers'] | length > 1
+
+    - name: Stop rke2-server
+      ansible.builtin.systemd:
+        name: rke2-server
+        state: stopped
+
+    - name: Install new RKE2 version
+      ansible.builtin.include_role:
+        name: rke2_common
+        tasks_from: "{{ install_method }}"
+
+    - name: Start rke2-server
+      ansible.builtin.systemd:
+        name: rke2-server
+        state: started
+
+    - name: Wait for node to become Ready
+      ansible.builtin.command:
+        cmd: >
+          {{ _kubectl }} --kubeconfig {{ _kubeconfig }}
+          wait node/{{ ansible_hostname }}
+          --for=condition=Ready
+          --timeout=300s
+      delegate_to: "{{ _second_server if inventory_hostname == _first_server else _first_server }}"
+      retries: 5
+      delay: 15
+      register: _wait_result
+      until: _wait_result.rc == 0
+
+    - name: Uncordon node
+      ansible.builtin.command:
+        cmd: >
+          {{ _kubectl }} --kubeconfig {{ _kubeconfig }}
+          uncordon {{ ansible_hostname }}
+      delegate_to: "{{ _second_server if inventory_hostname == _first_server else _first_server }}"
+      when: groups['servers'] | length > 1
+
+- name: Upgrade RKE2 on agent nodes
+  hosts: agents
+  become: true
+  gather_facts: true
+  serial: "25%"
+  vars:
+    _first_server: "{{ groups['servers'] | first }}"
+    _kubectl: /var/lib/rancher/rke2/bin/kubectl
+    _kubeconfig: /etc/rancher/rke2/rke2.yaml
+  tasks:
+    - name: Drain node before upgrade
+      ansible.builtin.command:
+        cmd: >
+          {{ _kubectl }} --kubeconfig {{ _kubeconfig }}
+          drain {{ ansible_hostname }}
+          --ignore-daemonsets
+          --delete-emptydir-data
+          --timeout=300s
+      delegate_to: "{{ _first_server }}"
+
+    - name: Stop rke2-agent
+      ansible.builtin.systemd:
+        name: rke2-agent
+        state: stopped
+
+    - name: Install new RKE2 version
+      ansible.builtin.include_role:
+        name: rke2_common
+        tasks_from: "{{ install_method }}"
+
+    - name: Start rke2-agent
+      ansible.builtin.systemd:
+        name: rke2-agent
+        state: started
+
+    - name: Wait for node to become Ready
+      ansible.builtin.command:
+        cmd: >
+          {{ _kubectl }} --kubeconfig {{ _kubeconfig }}
+          wait node/{{ ansible_hostname }}
+          --for=condition=Ready
+          --timeout=300s
+      delegate_to: "{{ _first_server }}"
+      retries: 5
+      delay: 15
+      register: _wait_result
+      until: _wait_result.rc == 0
+
+    - name: Uncordon node
+      ansible.builtin.command:
+        cmd: >
+          {{ _kubectl }} --kubeconfig {{ _kubeconfig }}
+          uncordon {{ ansible_hostname }}
+      delegate_to: "{{ _first_server }}"

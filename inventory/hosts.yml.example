@@ -1,0 +1,27 @@
+all:
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_private_key_file: /root/.ssh/id_rsa
+    ansible_python_interpreter: /usr/bin/python3
+
+  children:
+    servers:
+      hosts:
+        cp1:
+          ansible_host: 192.168.1.10
+        # Uncomment for HA (3 control-plane nodes):
+        # cp2:
+        #   ansible_host: 192.168.1.11
+        # cp3:
+        #   ansible_host: 192.168.1.12
+
+    agents:
+      hosts:
+        worker1:
+          ansible_host: 192.168.1.20
+        worker2:
+          ansible_host: 192.168.1.21
+
+    # Day-N: add new worker hosts here, then run: make add-worker
+    new_agents:
+      hosts: {}
