@@ -285,6 +285,7 @@ kubectl get nodes
 ## Known issues and gotchas
 
 - **RKE2 service file path**: The installer places unit files at `/usr/local/lib/systemd/system/`, not `/etc/systemd/system/`. Both locations are valid; the roles reference the correct path.
+- **Uninstall script name**: RKE2 uses one `rke2-uninstall.sh` for both servers and agents. `rke2-agent-uninstall.sh` is a k3s name and does not exist on RKE2 nodes. `remove.yml` looks for the script in `/usr/local/bin`, `/usr/bin` (RPM installs) and `/opt/rke2/bin`, and removes nodes in `agents`, `new_agents` and `servers`.
 - **community.general**: Pinned to `<12.0.0` in `requirements.yml`. Version 12.0.0 removed the `yaml` callback plugin and left a tombstone that breaks `stdout_callback = yaml` even when using the built-in callback.
 - **`curl | sh` silent failure**: `online.yml` uses `set -eo pipefail` with `executable: /bin/bash` to catch curl failures that would otherwise exit 0 through the pipe.
 - **Architecture mismatch**: Always build with `make build` (uses `--platform linux/amd64`) before `make dist`. `setup.sh` detects and auto-corrects a mismatched image on the target host.

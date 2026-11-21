@@ -1,0 +1,41 @@
+---
+- name: Locate RKE2 uninstall script
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/local/bin/rke2-uninstall.sh
+    - /usr/bin/rke2-uninstall.sh
+    - /opt/rke2/bin/rke2-uninstall.sh
+  register: _rke2_uninstall_candidates
+
+- name: Select uninstall script
+  ansible.builtin.set_fact:
+    _rke2_uninstall_script: >-
+      {{ _rke2_uninstall_candidates.results
+         | selectattr('stat.exists')
+         | map(attribute='item')
+         | first | default('') }}
+
+- name: Report when no uninstall script is present
+  ansible.builtin.debug:
+    msg: "No rke2-uninstall.sh found on {{ inventory_hostname }} — RKE2 appears not to be installed; cleaning leftover directories only."
+  when: _rke2_uninstall_script | length == 0
+
+# The script stops services, kills containers, unmounts kubelet/containerd
+# mounts, and removes binaries + systemd units. Failures are not ignored:
+# a half-removed node should be visible, not silently skipped.
+- name: Run RKE2 uninstall script
+  ansible.builtin.command:
+    cmd: "{{ _rke2_uninstall_script }}"
+  when: _rke2_uninstall_script | length > 0
+  changed_when: true
+
+- name: Remove data directory
+  ansible.builtin.file:
+    path: "{{ rke2_data_dir }}"
+    state: absent
+
+- name: Remove config directory
+  ansible.builtin.file:
+    path: "{{ rke2_config_dir }}"
+    state: absent

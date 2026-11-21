@@ -1,41 +1,24 @@
 ---
-# Run agents first so they deregister cleanly before servers are torn down
+# Run agents first so they deregister cleanly before servers are torn down.
+# new_agents is included so Day-N workers (make add-worker) are removed too.
+#
+# RKE2 ships a single uninstall script for both server and agent nodes:
+#   rke2-uninstall.sh  (there is no rke2-agent-uninstall.sh — that is a k3s name)
+# Its location depends on the install method: /usr/local/bin (tarball, default
+# on Ubuntu/Debian and air-gap), /usr/bin (RPM), or /opt/rke2/bin (tarball on
+# hosts where /usr/local is read-only).
 - name: Remove RKE2 from agent nodes
-  hosts: agents
+  hosts: agents:new_agents
   become: true
   gather_facts: false
   tasks:
-    - name: Run RKE2 agent uninstall script
-      ansible.builtin.command:
-        cmd: /usr/local/bin/rke2-agent-uninstall.sh
-      ignore_errors: true
-
-    - name: Remove data directory
-      ansible.builtin.file:
-        path: "{{ rke2_data_dir }}"
-        state: absent
-
-    - name: Remove config directory
-      ansible.builtin.file:
-        path: "{{ rke2_config_dir }}"
-        state: absent
+    - name: Remove RKE2
+      ansible.builtin.include_tasks: tasks/rke2-uninstall.yml
 
 - name: Remove RKE2 from control-plane nodes
   hosts: servers
   become: true
   gather_facts: false
   tasks:
-    - name: Run RKE2 server uninstall script
-      ansible.builtin.command:
-        cmd: /usr/local/bin/rke2-uninstall.sh
-      ignore_errors: true
-
-    - name: Remove data directory
-      ansible.builtin.file:
-        path: "{{ rke2_data_dir }}"
-        state: absent
-
-    - name: Remove config directory
-      ansible.builtin.file:
-        path: "{{ rke2_config_dir }}"
-        state: absent
+    - name: Remove RKE2
+      ansible.builtin.include_tasks: tasks/rke2-uninstall.yml
